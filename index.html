@@ -118,11 +118,11 @@
     let chartGeral = null;
     let chartVaca = null;
 
-    const urlSalva = localStorage.getItem('leite_csv_url');
-    if (urlSalva) {
-      document.getElementById('csvUrl').value = urlSalva;
-      carregarDados();
-    }
+        const URL_PADRAO = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=0&single=true&output=csv';
+    const urlSalva = localStorage.getItem('leite_csv_url') || URL_PADRAO;
+    document.getElementById('csvUrl').value = urlSalva;
+    carregarDados();
+
 
     function parseNum(val) {
       if (val === undefined || val === null) return null;
