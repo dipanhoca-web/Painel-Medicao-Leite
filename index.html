@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Painel de Medição de Leite</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
   <style>
     :root {
       --bg: #0f172a;
@@ -110,6 +113,9 @@
         </table>
       </div>
     </div>
+    <button onclick="enviarWhatsApp()" style="background:#22c55e;">Resumo p/ WhatsApp</button>
+<button onclick="baixarExcel()" style="background:#f59e0b;">Baixar Excel (.xlsx)</button>
+
   </div>
 
   <script>
@@ -122,6 +128,7 @@
     const urlSalva = localStorage.getItem('leite_csv_url') || URL_PADRAO;
     document.getElementById('csvUrl').value = urlSalva;
     carregarDados();
+
 
 
     function parseNum(val) {
@@ -299,6 +306,77 @@
         }
       });
     }
+    function enviarWhatsApp() {
+  if (!datas.length) return;
+  const ultima = datas[0].label;
+  const penultima = datas[1] ? datas[1].label : null;
+
+  const prod = Object.entries(dadosVacas)
+    .filter(([, s]) => s[ultima] !== undefined)
+    .map(([brinco, s]) => ({ brinco, val: s[ultima] }));
+
+  const total = prod.reduce((a, b) => a + b.val, 0);
+  const media = prod.length ? total / prod.length : 0;
+
+  const top5 = [...prod].sort((a, b) => b.val - a.val).slice(0, 5)
+    .map((x, i) => `${i + 1}º #${x.brinco}: ${x.val.toFixed(2).replace('.', ',')} L`).join('\n');
+
+  let alertasTxt = '';
+  if (penultima) {
+    const quedas = prod
+      .map(({ brinco, val }) => {
+        const ant = dadosVacas[brinco][penultima];
+        if (!ant || ant <= 0) return null;
+        const pct = ((val - ant) / ant) * 100;
+        return pct <= -15 ? { brinco, val, ant, pct } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.pct - b.pct)
+      .slice(0, 8);
+
+    if (quedas.length) {
+      alertasTxt = '\n\n*Alertas de queda (≥ 15%):*\n' +
+        quedas.map(q => `• #${q.brinco}: ${q.val.toFixed(1).replace('.', ',')} L (era ${q.ant.toFixed(1).replace('.', ',')} L | ${q.pct.toFixed(0)}%)`).join('\n');
+    }
+  }
+
+  const msg =
+`*Resumo Medição de Leite — ${ultima}*
+• Vacas medidas: ${prod.length}
+• Total: ${total.toFixed(1).replace('.', ',')} L
+• Média: ${media.toFixed(2).replace('.', ',')} L/vaca
+
+*Top 5:*
+${top5}${alertasTxt}`;
+
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function baixarExcel() {
+  if (!datas.length) return;
+  const brincos = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
+
+  // Aba 1: Formato tabela (igual à planilha)
+  const matriz = [['Vaca', ...datas.map(d => d.label)]];
+  brincos.forEach(b => {
+    matriz.push([b, ...datas.map(d => dadosVacas[b][d.label] ?? '')]);
+  });
+
+  // Aba 2: Formato longo (ideal para filtros/análise)
+  const longo = [['Data', 'Vaca', 'Producao_L']];
+  datas.forEach(d => {
+    brincos.forEach(b => {
+      const v = dadosVacas[b][d.label];
+      if (v !== undefined) longo.push([d.label, b, v]);
+    });
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matriz), 'Por Vaca');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(longo), 'Base Longa');
+  XLSX.writeFile(wb, `medicao_leite_${datas[0].label.replace(/\//g, '-')}.xlsx`);
+}
+
   </script>
 </body>
 </html>
