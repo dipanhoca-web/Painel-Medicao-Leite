@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Medição de Leite</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.9rem; }
+    .config-bar {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      background: var(--card); padding: 14px; border-radius: 10px;
+      border: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .config-bar input {
+      flex: 1; min-width: 240px; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    }
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px;
+      background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card); padding: 16px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .kpi-label { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+    select {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.9rem;
+    }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .chart-header h2 { margin: 0; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge-red { color: var(--red); font-weight: 600; }
+    .badge-green { color: var(--green); font-weight: 600; }
+    .status { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Painel de Medição de Leite</h1>
+    <p class="subtitle">Conectado diretamente à aba <strong>Colocar dados</strong> (Google Planilhas CSV)</p>
+
+    <div class="config-bar">
+      <input type="text" id="csvUrl" placeholder="Cole aqui o link CSV publicado da aba 'Colocar dados'..." />
+      <button onclick="carregarDados()">Atualizar Dados</button>
+    </div>
+    <div id="status" class="status"></div>
+
+    <div class="kpis">
+      <div class="card"><div class="kpi-label">Última Medição</div><div class="kpi-value" id="kpiData">—</div></div>
+      <div class="card"><div class="kpi-label">Média (L/vaca/dia)</div><div class="kpi-value" id="kpiMedia">—</div></div>
+      <div class="card"><div class="kpi-label">Total (L/dia)</div><div class="kpi-value" id="kpiTotal">—</div></div>
+      <div class="card"><div class="kpi-label">Vacas Medidas</div><div class="kpi-value" id="kpiVacas">—</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header"><h2>Evolução da Média do Rebanho (L)</h2></div>
+        <canvas id="chartGeral" height="180"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-header">
+          <h2>Histórico por Vaca</h2>
+          <select id="selectVaca" onchange="atualizarGraficoVaca()"></select>
+        </div>
+        <canvas id="chartVaca" height="180"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header"><h2>Alertas de Queda (≥ 15% vs. média anterior)</h2></div>
+        <table>
+          <thead><tr><th>Vaca</th><th>Última (L)</th><th>Anterior (L)</th><th>Variação</th></tr></thead>
+          <tbody id="tbAlertas"><tr><td colspan="4" style="color:#94a3b8;">Carregue os dados...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="chart-header"><h2>Top 10 Maiores Produções (Última Data)</h2></div>
+        <table>
+          <thead><tr><th>Pos.</th><th>Vaca</th><th>Produção (L)</th></tr></thead>
+          <tbody id="tbTop"><tr><td colspan="3" style="color:#94a3b8;">Carregue os dados...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let dadosVacas = {};
+    let datas = [];
+    let chartGeral = null;
+    let chartVaca = null;
+
+    const urlSalva = localStorage.getItem('leite_csv_url');
+    if (urlSalva) {
+      document.getElementById('csvUrl').value = urlSalva;
+      carregarDados();
+    }
+
+    function parseNum(val) {
+      if (val === undefined || val === null) return null;
+      const limpo = String(val).trim().replace(',', '.');
+      if (!limpo || isNaN(limpo)) return null;
+      return parseFloat(limpo);
+    }
+
+    function carregarDados() {
+      const url = document.getElementById('csvUrl').value.trim();
+      const statusEl = document.getElementById('status');
+      if (!url) {
+        statusEl.textContent = 'Cole o link CSV publicado na web da aba Colocar dados.';
+        return;
+      }
+      localStorage.setItem('leite_csv_url', url);
+      statusEl.textContent = 'Carregando dados da planilha...';
+
+      Papa.parse(url, {
+        download: true,
+        complete: function (results) {
+          processarCSV(results.data);
+          statusEl.textContent = 'Dados atualizados com sucesso.';
+        },
+        error: function () {
+          statusEl.textContent = 'Erro ao carregar o link. Verifique se a aba foi publicada como CSV.';
+        }
+      });
+    }
+
+    function processarCSV(rows) {
+      if (!rows || rows.length < 2) return;
+      const header = rows[0];
+      datas = [];
+      for (let c = 1; c < header.length; c++) {
+        if (header[c] && header[c].trim() !== '') datas.push({ col: c, label: header[c].trim() });
+      }
+      // Inverte para ficar em ordem cronológica (mais antiga -> mais recente)
+      const datasCrono = [...datas].reverse();
+      dadosVacas = {};
+
+      for (let r = 1; r < rows.length; r++) {
+        const brinco = (rows[r][0] || '').trim();
+        if (!brinco || isNaN(brinco.replace('N', ''))) continue;
+        // Ignora linhas de resumo numéricas no rodapé (ex.: média com decimais)
+        if (brinco.includes('.') || brinco.includes(',')) continue;
+
+        const serie = {};
+        datas.forEach(d => {
+          const v = parseNum(rows[r][d.col]);
+          if (v !== null) serie[d.label] = v;
+        });
+        if (Object.keys(serie).length > 0) dadosVacas[brinco] = serie;
+      }
+
+      if (datas.length === 0) return;
+      const ultimaData = datas[0].label;
+      const penultimaData = datas[1] ? datas[1].label : null;
+
+      // KPIs da última data
+      const valoresUltima = Object.entries(dadosVacas)
+        .filter(([, s]) => s[ultimaData] !== undefined)
+        .map(([brinco, s]) => ({ brinco, val: s[ultimaData] }));
+
+      const soma = valoresUltima.reduce((a, b) => a + b.val, 0);
+      const media = valoresUltima.length ? soma / valoresUltima.length : 0;
+
+      document.getElementById('kpiData').textContent = ultimaData;
+      document.getElementById('kpiMedia').textContent = media.toFixed(2).replace('.', ',') + ' L';
+      document.getElementById('kpiTotal').textContent = soma.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' L';
+      document.getElementById('kpiVacas').textContent = valoresUltima.length;
+
+      // Gráfico geral (média por data)
+      const mediasPorData = datasCrono.map(d => {
+        const vals = Object.values(dadosVacas).map(s => s[d.label]).filter(v => v !== undefined);
+        return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null;
+      });
+
+      if (chartGeral) chartGeral.destroy();
+      chartGeral = new Chart(document.getElementById('chartGeral'), {
+        type: 'line',
+        data: {
+          labels: datasCrono.map(d => d.label),
+          datasets: [{
+            label: 'Média (L/vaca)',
+            data: mediasPorData,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.15)',
+            fill: true,
+            tension: 0.3,
+            spanGaps: true
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 0 } },
+            y: { ticks: { color: '#94a3b8' } }
+          }
+        }
+      });
+
+      // Dropdown de vacas
+      const select = document.getElementById('selectVaca');
+      const brincosOrdenados = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
+      select.innerHTML = brincosOrdenados.map(b => `<option value="${b}">Vaca ${b}</option>`).join('');
+      if (brincosOrdenados.length > 0) atualizarGraficoVaca();
+
+      // Alertas de queda (>= 15% vs data anterior)
+      const alertas = [];
+      if (penultimaData) {
+        valoresUltima.forEach(({ brinco, val }) => {
+          const ant = dadosVacas[brinco][penultimaData];
+          if (ant && ant > 0) {
+            const varPct = ((val - ant) / ant) * 100;
+            if (varPct <= -15) alertas.push({ brinco, val, ant, varPct });
+          }
+        });
+      }
+      alertas.sort((a, b) => a.varPct - b.varPct);
+      document.getElementById('tbAlertas').innerHTML = alertas.length
+        ? alertas.slice(0, 10).map(a => `
+            <tr>
+              <td><strong>${a.brinco}</strong></td>
+              <td>${a.val.toFixed(2).replace('.', ',')}</td>
+              <td>${a.ant.toFixed(2).replace('.', ',')}</td>
+              <td class="badge-red">${a.varPct.toFixed(1).replace('.', ',')}%</td>
+            </tr>`).join('')
+        : '<tr><td colspan="4" style="color:#94a3b8;">Nenhuma queda ≥ 15% na última medição.</td></tr>';
+
+      // Top 10
+      const top = [...valoresUltima].sort((a, b) => b.val - a.val).slice(0, 10);
+      document.getElementById('tbTop').innerHTML = top.map((t, i) => `
+        <tr>
+          <td>${i + 1}º</td>
+          <td><strong>${t.brinco}</strong></td>
+          <td class="badge-green">${t.val.toFixed(2).replace('.', ',')} L</td>
+        </tr>`).join('');
+    }
+
+    function atualizarGraficoVaca() {
+      const brinco = document.getElementById('selectVaca').value;
+      if (!brinco || !dadosVacas[brinco]) return;
+      const datasCrono = [...datas].reverse();
+      const labels = [];
+      const vals = [];
+      datasCrono.forEach(d => {
+        if (dadosVacas[brinco][d.label] !== undefined) {
+          labels.push(d.label);
+          vals.push(dadosVacas[brinco][d.label]);
+        }
+      });
+
+      if (chartVaca) chartVaca.destroy();
+      chartVaca = new Chart(document.getElementById('chartVaca'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `Vaca ${brinco} (L)`,
+            data: vals,
+            borderColor: '#22c55e',
+            backgroundColor: 'rgba(34, 197, 94, 0.15)',
+            fill: true,
+            tension: 0.25
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' } },
+            y: { ticks: { color: '#94a3b8' } }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
