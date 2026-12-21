@@ -1,14 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Painel de Medição de Leite</title>
+  <title>Painel de Medição de Leite — Pouso das Águias</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
   <style>
     :root {
       --bg: #0f172a;
@@ -18,69 +16,136 @@
       --accent: #38bdf8;
       --green: #22c55e;
       --red: #ef4444;
+      --amber: #f59e0b;
       --border: #334155;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
     .container { max-width: 1200px; margin: 0 auto; }
-    h1 { margin: 0 0 6px; font-size: 1.5rem; }
-    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.9rem; }
-    .config-bar {
-      display: flex; gap: 10px; flex-wrap: wrap;
-      background: var(--card); padding: 14px; border-radius: 10px;
-      border: 1px solid var(--border); margin-bottom: 20px;
-    }
-    .config-bar input {
-      flex: 1; min-width: 240px; padding: 10px 12px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text);
-    }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); margin: 0; font-size: 0.9rem; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     button {
-      padding: 10px 16px; border: none; border-radius: 8px;
-      background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer;
+      padding: 10px 14px; border: none; border-radius: 8px;
+      font-weight: 600; cursor: pointer; font-size: 0.88rem; color: #0f172a;
     }
     button:hover { opacity: 0.9; }
+    .btn-refresh { background: var(--accent); }
+    .btn-zap { background: var(--green); }
+    .btn-xls { background: var(--amber); }
+
+    .sim-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; background: var(--card); padding: 14px; border-radius: 10px;
+      border: 1px solid var(--border); margin-bottom: 16px; align-items: center;
+    }
+    .sim-field { display: flex; flex-direction: column; gap: 4px; }
+    .sim-field label { font-size: 0.8rem; color: var(--muted); }
+    .sim-field input {
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.95rem; font-weight: 600;
+    }
+    .progress-wrap { width: 100%; }
+    .progress-bg {
+      width: 100%; height: 10px; background: var(--bg); border-radius: 99px;
+      overflow: hidden; border: 1px solid var(--border); margin-top: 6px;
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.4s; }
+
     .kpis {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px; margin-bottom: 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px; margin-bottom: 16px;
     }
     .card {
       background: var(--card); padding: 16px; border-radius: 10px;
       border: 1px solid var(--border);
     }
-    .kpi-label { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
-    .kpi-value { font-size: 1.6rem; font-weight: 700; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .kpi-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; }
+    .kpi-delta { font-size: 0.8rem; margin-top: 6px; font-weight: 600; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .neutral { color: var(--muted); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
     @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
     select {
-      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text); font-size: 0.9rem;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.88rem;
     }
-    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
     .chart-header h2 { margin: 0; font-size: 1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; }
-    .badge-red { color: var(--red); font-weight: 600; }
-    .badge-green { color: var(--green); font-weight: 600; }
-    .status { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+    .status { font-size: 0.82rem; color: var(--muted); margin-bottom: 12px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Painel de Medição de Leite</h1>
-    <p class="subtitle">Conectado diretamente à aba <strong>Colocar dados</strong> (Google Planilhas CSV)</p>
-
-    <div class="config-bar">
-      <input type="text" id="csvUrl" placeholder="Cole aqui o link CSV publicado da aba 'Colocar dados'..." />
-      <button onclick="carregarDados()">Atualizar Dados</button>
+    <div class="header-row">
+      <div>
+        <h1>Painel de Medição de Leite</h1>
+        <p class="subtitle">Agro Pouso das Águias — Atualizado direto da planilha</p>
+      </div>
+      <div class="actions">
+        <button class="btn-refresh" onclick="carregarDados()">Atualizar Dados</button>
+        <button class="btn-zap" onclick="enviarWhatsApp()">Resumo p/ WhatsApp</button>
+        <button class="btn-xls" onclick="baixarExcel()">Baixar Excel (.xlsx)</button>
+      </div>
     </div>
-    <div id="status" class="status"></div>
 
+    <div id="status" class="status">Carregando dados...</div>
+
+    <!-- Barra de Simulação de Receita e Meta -->
+    <div class="sim-bar">
+      <div class="sim-field">
+        <label for="precoLeite">Preço do Leite (R$/L)</label>
+        <input type="number" id="precoLeite" step="0.01" value="2.70" oninput="atualizarFinanceiro()" />
+      </div>
+      <div class="sim-field">
+        <label for="metaDia">Meta Diária (L/dia)</label>
+        <input type="number" id="metaDia" step="50" value="3000" oninput="atualizarFinanceiro()" />
+      </div>
+      <div class="progress-wrap">
+        <div style="display:flex; justify-content:space-between; font-size:0.82rem;">
+          <span style="color:var(--muted);">Progresso da Meta Diária</span>
+          <strong id="metaTexto">—</strong>
+        </div>
+        <div class="progress-bg">
+          <div class="progress-fill" id="metaBar" style="width:0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPIs de Bater o Olho -->
     <div class="kpis">
-      <div class="card"><div class="kpi-label">Última Medição</div><div class="kpi-value" id="kpiData">—</div></div>
-      <div class="card"><div class="kpi-label">Média (L/vaca/dia)</div><div class="kpi-value" id="kpiMedia">—</div></div>
-      <div class="card"><div class="kpi-label">Total (L/dia)</div><div class="kpi-value" id="kpiTotal">—</div></div>
-      <div class="card"><div class="kpi-label">Vacas Medidas</div><div class="kpi-value" id="kpiVacas">—</div></div>
+      <div class="card">
+        <div class="kpi-label">Última Medição</div>
+        <div class="kpi-value" id="kpiData">—</div>
+        <div class="kpi-delta neutral" id="kpiDataAnt">Anterior: —</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Média (L/vaca/dia)</div>
+        <div class="kpi-value" id="kpiMedia">—</div>
+        <div class="kpi-delta neutral" id="kpiMediaDelta">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Total (L/dia)</div>
+        <div class="kpi-value" id="kpiTotal">—</div>
+        <div class="kpi-delta neutral" id="kpiTotalDelta">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Vacas Medidas</div>
+        <div class="kpi-value" id="kpiVacas">—</div>
+        <div class="kpi-delta neutral" id="kpiVacasDelta">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Receita Estimada / Dia</div>
+        <div class="kpi-value" id="kpiRecDia">—</div>
+        <div class="kpi-delta neutral" id="kpiRecMes">Mês (30d): —</div>
+      </div>
     </div>
 
     <div class="grid-2">
@@ -99,37 +164,35 @@
 
     <div class="grid-2">
       <div class="card">
-        <div class="chart-header"><h2>Alertas de Queda (≥ 15% vs. média anterior)</h2></div>
+        <div class="chart-header"><h2>Alertas de Queda (≥ 15% vs. anterior)</h2></div>
         <table>
           <thead><tr><th>Vaca</th><th>Última (L)</th><th>Anterior (L)</th><th>Variação</th></tr></thead>
-          <tbody id="tbAlertas"><tr><td colspan="4" style="color:#94a3b8;">Carregue os dados...</td></tr></tbody>
+          <tbody id="tbAlertas"><tr><td colspan="4" style="color:var(--muted);">Carregando...</td></tr></tbody>
         </table>
       </div>
       <div class="card">
-        <div class="chart-header"><h2>Top 10 Maiores Produções (Última Data)</h2></div>
+        <div class="chart-header"><h2>Top 10 Maiores Produções</h2></div>
         <table>
           <thead><tr><th>Pos.</th><th>Vaca</th><th>Produção (L)</th></tr></thead>
-          <tbody id="tbTop"><tr><td colspan="3" style="color:#94a3b8;">Carregue os dados...</td></tr></tbody>
+          <tbody id="tbTop"><tr><td colspan="3" style="color:var(--muted);">Carregando...</td></tr></tbody>
         </table>
       </div>
     </div>
-    <button onclick="enviarWhatsApp()" style="background:#22c55e;">Resumo p/ WhatsApp</button>
-<button onclick="baixarExcel()" style="background:#f59e0b;">Baixar Excel (.xlsx)</button>
-
   </div>
 
   <script>
+    const URL_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=0&single=true&output=csv';
+
     let dadosVacas = {};
     let datas = [];
+    let ultimoTotal = 0;
+    let totalAnterior = 0;
     let chartGeral = null;
     let chartVaca = null;
 
-        const URL_PADRAO = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=0&single=true&output=csv';
-    const urlSalva = localStorage.getItem('leite_csv_url') || URL_PADRAO;
-    document.getElementById('csvUrl').value = urlSalva;
-    carregarDados();
-
-
+    // Restaura preço e meta salvos
+    if (localStorage.getItem('leite_preco')) document.getElementById('precoLeite').value = localStorage.getItem('leite_preco');
+    if (localStorage.getItem('leite_meta')) document.getElementById('metaDia').value = localStorage.getItem('leite_meta');
 
     function parseNum(val) {
       if (val === undefined || val === null) return null;
@@ -138,26 +201,56 @@
       return parseFloat(limpo);
     }
 
-    function carregarDados() {
-      const url = document.getElementById('csvUrl').value.trim();
-      const statusEl = document.getElementById('status');
-      if (!url) {
-        statusEl.textContent = 'Cole o link CSV publicado na web da aba Colocar dados.';
-        return;
-      }
-      localStorage.setItem('leite_csv_url', url);
-      statusEl.textContent = 'Carregando dados da planilha...';
+    function fmtBR(num, dec = 2) {
+      return num.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
 
-      Papa.parse(url, {
+    function carregarDados() {
+      const statusEl = document.getElementById('status');
+      statusEl.textContent = 'Sincronizando com a planilha...';
+
+      Papa.parse(URL_CSV, {
         download: true,
         complete: function (results) {
           processarCSV(results.data);
-          statusEl.textContent = 'Dados atualizados com sucesso.';
+          statusEl.textContent = 'Dados atualizados em ' + new Date().toLocaleTimeString('pt-BR');
         },
         error: function () {
-          statusEl.textContent = 'Erro ao carregar o link. Verifique se a aba foi publicada como CSV.';
+          statusEl.textContent = 'Erro ao carregar o link CSV da planilha.';
         }
       });
+    }
+
+    function setDelta(elId, diff, sufixo = '', dec = 2) {
+      const el = document.getElementById(elId);
+      if (diff === null || isNaN(diff)) {
+        el.textContent = '—';
+        el.className = 'kpi-delta neutral';
+        return;
+      }
+      const seta = diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '= ';
+      el.textContent = `${seta}${fmtBR(diff, dec)}${sufixo} vs. anterior`;
+      el.className = 'kpi-delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'neutral');
+    }
+
+    function atualizarFinanceiro() {
+      const preco = parseFloat(document.getElementById('precoLeite').value) || 0;
+      const meta = parseFloat(document.getElementById('metaDia').value) || 1;
+      localStorage.setItem('leite_preco', preco);
+      localStorage.setItem('leite_meta', meta);
+
+      const recDia = ultimoTotal * preco;
+      const recMes = recDia * 30;
+      const diffRecDia = totalAnterior > 0 ? (ultimoTotal - totalAnterior) * preco : null;
+
+      document.getElementById('kpiRecDia').textContent = 'R$ ' + fmtBR(recDia, 0);
+      document.getElementById('kpiRecMes').textContent =
+        `Mês (30d): R$ ${fmtBR(recMes, 0)}` +
+        (diffRecDia !== null ? ` (${diffRecDia >= 0 ? '+' : ''}R$ ${fmtBR(diffRecDia, 0)}/dia)` : '');
+
+      const pctMeta = Math.min((ultimoTotal / meta) * 100, 100);
+      document.getElementById('metaTexto').textContent = `${fmtBR(ultimoTotal, 0)} / ${fmtBR(meta, 0)} L (${fmtBR((ultimoTotal / meta) * 100, 1)}%)`;
+      document.getElementById('metaBar').style.width = `${pctMeta}%`;
     }
 
     function processarCSV(rows) {
@@ -167,14 +260,12 @@
       for (let c = 1; c < header.length; c++) {
         if (header[c] && header[c].trim() !== '') datas.push({ col: c, label: header[c].trim() });
       }
-      // Inverte para ficar em ordem cronológica (mais antiga -> mais recente)
       const datasCrono = [...datas].reverse();
       dadosVacas = {};
 
       for (let r = 1; r < rows.length; r++) {
         const brinco = (rows[r][0] || '').trim();
         if (!brinco || isNaN(brinco.replace('N', ''))) continue;
-        // Ignora linhas de resumo numéricas no rodapé (ex.: média com decimais)
         if (brinco.includes('.') || brinco.includes(',')) continue;
 
         const serie = {};
@@ -185,27 +276,44 @@
         if (Object.keys(serie).length > 0) dadosVacas[brinco] = serie;
       }
 
-      if (datas.length === 0) return;
+      if (!datas.length) return;
       const ultimaData = datas[0].label;
       const penultimaData = datas[1] ? datas[1].label : null;
 
-      // KPIs da última data
-      const valoresUltima = Object.entries(dadosVacas)
+      const prodUltima = Object.entries(dadosVacas)
         .filter(([, s]) => s[ultimaData] !== undefined)
         .map(([brinco, s]) => ({ brinco, val: s[ultimaData] }));
 
-      const soma = valoresUltima.reduce((a, b) => a + b.val, 0);
-      const media = valoresUltima.length ? soma / valoresUltima.length : 0;
+      ultimoTotal = prodUltima.reduce((a, b) => a + b.val, 0);
+      const mediaUltima = prodUltima.length ? ultimoTotal / prodUltima.length : 0;
+
+      let mediaAnterior = null;
+      let vacasAnterior = null;
+      totalAnterior = 0;
+
+      if (penultimaData) {
+        const prodAnt = Object.values(dadosVacas).map(s => s[penultimaData]).filter(v => v !== undefined);
+        totalAnterior = prodAnt.reduce((a, b) => a + b, 0);
+        vacasAnterior = prodAnt.length;
+        mediaAnterior = vacasAnterior ? totalAnterior / vacasAnterior : null;
+      }
 
       document.getElementById('kpiData').textContent = ultimaData;
-      document.getElementById('kpiMedia').textContent = media.toFixed(2).replace('.', ',') + ' L';
-      document.getElementById('kpiTotal').textContent = soma.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' L';
-      document.getElementById('kpiVacas').textContent = valoresUltima.length;
+      document.getElementById('kpiDataAnt').textContent = penultimaData ? `Anterior: ${penultimaData}` : 'Anterior: —';
+      document.getElementById('kpiMedia').textContent = fmtBR(mediaUltima, 2) + ' L';
+      document.getElementById('kpiTotal').textContent = fmtBR(ultimoTotal, 0) + ' L';
+      document.getElementById('kpiVacas').textContent = prodUltima.length;
 
-      // Gráfico geral (média por data)
+      setDelta('kpiMediaDelta', mediaAnterior !== null ? mediaUltima - mediaAnterior : null, ' L', 2);
+      setDelta('kpiTotalDelta', penultimaData ? ultimoTotal - totalAnterior : null, ' L', 0);
+      setDelta('kpiVacasDelta', vacasAnterior !== null ? prodUltima.length - vacasAnterior : null, ' vacas', 0);
+
+      atualizarFinanceiro();
+
+      // Gráfico geral
       const mediasPorData = datasCrono.map(d => {
         const vals = Object.values(dadosVacas).map(s => s[d.label]).filter(v => v !== undefined);
-        return vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null;
+        return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : null;
       });
 
       if (chartGeral) chartGeral.destroy();
@@ -238,10 +346,10 @@
       select.innerHTML = brincosOrdenados.map(b => `<option value="${b}">Vaca ${b}</option>`).join('');
       if (brincosOrdenados.length > 0) atualizarGraficoVaca();
 
-      // Alertas de queda (>= 15% vs data anterior)
+      // Alertas de queda (>= 15%)
       const alertas = [];
       if (penultimaData) {
-        valoresUltima.forEach(({ brinco, val }) => {
+        prodUltima.forEach(({ brinco, val }) => {
           const ant = dadosVacas[brinco][penultimaData];
           if (ant && ant > 0) {
             const varPct = ((val - ant) / ant) * 100;
@@ -254,19 +362,19 @@
         ? alertas.slice(0, 10).map(a => `
             <tr>
               <td><strong>${a.brinco}</strong></td>
-              <td>${a.val.toFixed(2).replace('.', ',')}</td>
-              <td>${a.ant.toFixed(2).replace('.', ',')}</td>
-              <td class="badge-red">${a.varPct.toFixed(1).replace('.', ',')}%</td>
+              <td>${fmtBR(a.val, 2)}</td>
+              <td>${fmtBR(a.ant, 2)}</td>
+              <td class="down">${fmtBR(a.varPct, 1)}%</td>
             </tr>`).join('')
-        : '<tr><td colspan="4" style="color:#94a3b8;">Nenhuma queda ≥ 15% na última medição.</td></tr>';
+        : '<tr><td colspan="4" style="color:var(--muted);">Nenhuma queda ≥ 15% na última medição.</td></tr>';
 
       // Top 10
-      const top = [...valoresUltima].sort((a, b) => b.val - a.val).slice(0, 10);
+      const top = [...prodUltima].sort((a, b) => b.val - a.val).slice(0, 10);
       document.getElementById('tbTop').innerHTML = top.map((t, i) => `
         <tr>
           <td>${i + 1}º</td>
           <td><strong>${t.brinco}</strong></td>
-          <td class="badge-green">${t.val.toFixed(2).replace('.', ',')} L</td>
+          <td class="up"><strong>${fmtBR(t.val, 2)} L</strong></td>
         </tr>`).join('');
     }
 
@@ -274,8 +382,7 @@
       const brinco = document.getElementById('selectVaca').value;
       if (!brinco || !dadosVacas[brinco]) return;
       const datasCrono = [...datas].reverse();
-      const labels = [];
-      const vals = [];
+      const labels = [], vals = [];
       datasCrono.forEach(d => {
         if (dadosVacas[brinco][d.label] !== undefined) {
           labels.push(d.label);
@@ -306,77 +413,58 @@
         }
       });
     }
+
     function enviarWhatsApp() {
-  if (!datas.length) return;
-  const ultima = datas[0].label;
-  const penultima = datas[1] ? datas[1].label : null;
+      if (!datas.length) return;
+      const ultima = datas[0].label;
+      const penultima = datas[1] ? datas[1].label : null;
+      const prod = Object.entries(dadosVacas)
+        .filter(([, s]) => s[ultima] !== undefined)
+        .map(([brinco, s]) => ({ brinco, val: s[ultima] }));
 
-  const prod = Object.entries(dadosVacas)
-    .filter(([, s]) => s[ultima] !== undefined)
-    .map(([brinco, s]) => ({ brinco, val: s[ultima] }));
+      const total = prod.reduce((a, b) => a + b.val, 0);
+      const media = prod.length ? total / prod.length : 0;
+      const top5 = [...prod].sort((a, b) => b.val - a.val).slice(0, 5)
+        .map((x, i) => `${i + 1}º #${x.brinco}: ${fmtBR(x.val, 2)} L`).join('\n');
 
-  const total = prod.reduce((a, b) => a + b.val, 0);
-  const media = prod.length ? total / prod.length : 0;
+      let alertasTxt = '';
+      if (penultima) {
+        const quedas = prod
+          .map(({ brinco, val }) => {
+            const ant = dadosVacas[brinco][penultima];
+            if (!ant || ant <= 0) return null;
+            const pct = ((val - ant) / ant) * 100;
+            return pct <= -15 ? { brinco, val, ant, pct } : null;
+          })
+          .filter(Boolean).sort((a, b) => a.pct - b.pct).slice(0, 8);
+        if (quedas.length) {
+          alertasTxt = '\n\n*Alertas de queda (≥ 15%):*\n' +
+            quedas.map(q => `• #${q.brinco}: ${fmtBR(q.val, 1)} L (era ${fmtBR(q.ant, 1)} L | ${fmtBR(q.pct, 0)}%)`).join('\n');
+        }
+      }
 
-  const top5 = [...prod].sort((a, b) => b.val - a.val).slice(0, 5)
-    .map((x, i) => `${i + 1}º #${x.brinco}: ${x.val.toFixed(2).replace('.', ',')} L`).join('\n');
-
-  let alertasTxt = '';
-  if (penultima) {
-    const quedas = prod
-      .map(({ brinco, val }) => {
-        const ant = dadosVacas[brinco][penultima];
-        if (!ant || ant <= 0) return null;
-        const pct = ((val - ant) / ant) * 100;
-        return pct <= -15 ? { brinco, val, ant, pct } : null;
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.pct - b.pct)
-      .slice(0, 8);
-
-    if (quedas.length) {
-      alertasTxt = '\n\n*Alertas de queda (≥ 15%):*\n' +
-        quedas.map(q => `• #${q.brinco}: ${q.val.toFixed(1).replace('.', ',')} L (era ${q.ant.toFixed(1).replace('.', ',')} L | ${q.pct.toFixed(0)}%)`).join('\n');
+      const msg = `*Resumo Medição de Leite — ${ultima}*\n• Vacas medidas: ${prod.length}\n• Total: ${fmtBR(total, 0)} L\n• Média: ${fmtBR(media, 2)} L/vaca\n\n*Top 5:*\n${top5}${alertasTxt}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
-  }
 
-  const msg =
-`*Resumo Medição de Leite — ${ultima}*
-• Vacas medidas: ${prod.length}
-• Total: ${total.toFixed(1).replace('.', ',')} L
-• Média: ${media.toFixed(2).replace('.', ',')} L/vaca
+    function baixarExcel() {
+      if (!datas.length) return;
+      const brincos = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
+      const matriz = [['Vaca', ...datas.map(d => d.label)]];
+      brincos.forEach(b => matriz.push([b, ...datas.map(d => dadosVacas[b][d.label] ?? '')]));
+      const longo = [['Data', 'Vaca', 'Producao_L']];
+      datas.forEach(d => brincos.forEach(b => {
+        const v = dadosVacas[b][d.label];
+        if (v !== undefined) longo.push([d.label, b, v]);
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matriz), 'Por Vaca');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(longo), 'Base Longa');
+      XLSX.writeFile(wb, `medicao_leite_${datas[0].label.replace(/\//g, '-')}.xlsx`);
+    }
 
-*Top 5:*
-${top5}${alertasTxt}`;
-
-  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-}
-
-function baixarExcel() {
-  if (!datas.length) return;
-  const brincos = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
-
-  // Aba 1: Formato tabela (igual à planilha)
-  const matriz = [['Vaca', ...datas.map(d => d.label)]];
-  brincos.forEach(b => {
-    matriz.push([b, ...datas.map(d => dadosVacas[b][d.label] ?? '')]);
-  });
-
-  // Aba 2: Formato longo (ideal para filtros/análise)
-  const longo = [['Data', 'Vaca', 'Producao_L']];
-  datas.forEach(d => {
-    brincos.forEach(b => {
-      const v = dadosVacas[b][d.label];
-      if (v !== undefined) longo.push([d.label, b, v]);
-    });
-  });
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matriz), 'Por Vaca');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(longo), 'Base Longa');
-  XLSX.writeFile(wb, `medicao_leite_${datas[0].label.replace(/\//g, '-')}.xlsx`);
-}
-
+    // Carrega automaticamente ao abrir
+    carregarDados();
   </script>
 </body>
 </html>
