@@ -17,12 +17,13 @@
       --green: #22c55e;
       --red: #ef4444;
       --amber: #f59e0b;
+      --purple: #a855f7;
       --border: #334155;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
-    .container { max-width: 1200px; margin: 0 auto; }
-    .header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .container { max-width: 1240px; margin: 0 auto; }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
     h1 { margin: 0 0 4px; font-size: 1.5rem; }
     .subtitle { color: var(--muted); margin: 0; font-size: 0.9rem; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -53,8 +54,9 @@
     }
     .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); transition: width 0.4s; }
 
+    .section-title { font-size: 0.95rem; font-weight: 700; color: var(--muted); margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.04em; }
     .kpis {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 12px; margin-bottom: 16px;
     }
     .card {
@@ -62,24 +64,30 @@
       border: 1px solid var(--border);
     }
     .kpi-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
-    .kpi-value { font-size: 1.55rem; font-weight: 700; }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; }
     .kpi-delta { font-size: 0.8rem; margin-top: 6px; font-weight: 600; }
     .up { color: var(--green); }
     .down { color: var(--red); }
+    .warn { color: var(--amber); }
     .neutral { color: var(--muted); }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-    @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
     select {
       padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text); font-size: 0.88rem;
     }
-    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
     .chart-header h2 { margin: 0; font-size: 1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; }
     .status { font-size: 0.82rem; color: var(--muted); margin-bottom: 12px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; }
+    .pill-prenhe { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .pill-insem { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .pill-seca { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .pill-vazia { background: rgba(239,68,68,0.18); color: #f87171; }
   </style>
 </head>
 <body>
@@ -87,18 +95,18 @@
     <div class="header-row">
       <div>
         <h1>Painel de Medição de Leite</h1>
-        <p class="subtitle">Agro Pouso das Águias — Atualizado direto da planilha</p>
+        <p class="subtitle">Agro Pouso das Águias — Produção, DEL e Reprodução em tempo real</p>
       </div>
       <div class="actions">
-        <button class="btn-refresh" onclick="carregarDados()">Atualizar Dados</button>
+        <button class="btn-refresh" onclick="carregarTudo()">Atualizar Dados</button>
         <button class="btn-zap" onclick="enviarWhatsApp()">Resumo p/ WhatsApp</button>
         <button class="btn-xls" onclick="baixarExcel()">Baixar Excel (.xlsx)</button>
       </div>
     </div>
 
-    <div id="status" class="status">Carregando dados...</div>
+    <div id="status" class="status">Carregando dados da planilha...</div>
 
-    <!-- Barra de Simulação de Receita e Meta -->
+    <!-- Barra Financeira / Meta -->
     <div class="sim-bar">
       <div class="sim-field">
         <label for="precoLeite">Preço do Leite (R$/L)</label>
@@ -119,7 +127,8 @@
       </div>
     </div>
 
-    <!-- KPIs de Bater o Olho -->
+    <!-- KPIs de Produção -->
+    <div class="section-title">Produção de Leite</div>
     <div class="kpis">
       <div class="card">
         <div class="kpi-label">Última Medição</div>
@@ -148,17 +157,57 @@
       </div>
     </div>
 
+    <!-- KPIs de Reprodução & DEL -->
+    <div class="section-title">Reprodução &amp; DEL (Farmtell)</div>
+    <div class="kpis">
+      <div class="card">
+        <div class="kpi-label">DEL Médio (Lactantes)</div>
+        <div class="kpi-value" id="kpiDelMedio">—</div>
+        <div class="kpi-delta neutral" id="kpiDelSub">Meta ideal: 150–180 dias</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">% Prenhes (Rebanho)</div>
+        <div class="kpi-value" id="kpiPctPrenhe">—</div>
+        <div class="kpi-delta neutral" id="kpiQtdPrenhe">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Lotes (Alta / Baixa)</div>
+        <div class="kpi-value" id="kpiLotes">—</div>
+        <div class="kpi-delta neutral" id="kpiSecasPre">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Atenção: ≥ 3 IAs (Abertas)</div>
+        <div class="kpi-value" id="kpiProbIA">—</div>
+        <div class="kpi-delta neutral">Inseminadas / Vazias</div>
+      </div>
+    </div>
+
     <div class="grid-2">
       <div class="card">
         <div class="chart-header"><h2>Evolução da Média do Rebanho (L)</h2></div>
-        <canvas id="chartGeral" height="180"></canvas>
+        <canvas id="chartGeral" height="190"></canvas>
       </div>
       <div class="card">
         <div class="chart-header">
           <h2>Histórico por Vaca</h2>
           <select id="selectVaca" onchange="atualizarGraficoVaca()"></select>
         </div>
-        <canvas id="chartVaca" height="180"></canvas>
+        <div id="infoVaca" style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;"></div>
+        <canvas id="chartVaca" height="165"></canvas>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header"><h2>Situação Reprodutiva do Rebanho</h2></div>
+        <canvas id="chartRepro" height="200"></canvas>
+      </div>
+      <div class="card">
+        <div class="chart-header"><h2>Próximas Secagens &amp; Pré-partos</h2></div>
+        <table>
+          <thead><tr><th>Vaca</th><th>Situação</th><th>DPP</th><th>Secagem (DPP-60)</th><th>Pré-parto (DPP-21)</th></tr></thead>
+          <tbody id="tbDatas"><tr><td colspan="5" style="color:var(--muted);">Publique a aba Reprodução e DEL em CSV...</td></tr></tbody>
+        </table>
       </div>
     </div>
 
@@ -173,24 +222,25 @@
       <div class="card">
         <div class="chart-header"><h2>Top 10 Maiores Produções</h2></div>
         <table>
-          <thead><tr><th>Pos.</th><th>Vaca</th><th>Produção (L)</th></tr></thead>
-          <tbody id="tbTop"><tr><td colspan="3" style="color:var(--muted);">Carregando...</td></tr></tbody>
+          <thead><tr><th>Pos.</th><th>Vaca</th><th>Produção (L)</th><th>DEL / Situação</th></tr></thead>
+          <tbody id="tbTop"><tr><td colspan="4" style="color:var(--muted);">Carregando...</td></tr></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script>
-    const URL_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=0&single=true&output=csv';
+    const URL_CSV_LEITE = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=0&single=true&output=csv';
+    // COLE AQUI O LINK CSV DA ABA "Reprodução e DEL":
+    const URL_CSV_REPRO = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR1h5ZwTttk-jkGLyHnOEtuQgkc0649VBryhKNoaMVxicicW2tRRR2lEvQoaRlrSURgckWPkvresf7C/pub?gid=20261221&single=true&output=csv';
 
     let dadosVacas = {};
+    let dadosRepro = {};
     let datas = [];
     let ultimoTotal = 0;
     let totalAnterior = 0;
-    let chartGeral = null;
-    let chartVaca = null;
+    let chartGeral = null, chartVaca = null, chartRepro = null;
 
-    // Restaura preço e meta salvos
     if (localStorage.getItem('leite_preco')) document.getElementById('precoLeite').value = localStorage.getItem('leite_preco');
     if (localStorage.getItem('leite_meta')) document.getElementById('metaDia').value = localStorage.getItem('leite_meta');
 
@@ -205,29 +255,46 @@
       return num.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     }
 
-    function carregarDados() {
+    function parseDataBR(str) {
+      if (!str || !str.includes('/')) return null;
+      const [d, m, y] = str.trim().split('/').map(Number);
+      if (!d || !m || !y) return null;
+      return new Date(y, m - 1, d);
+    }
+
+    function carregarTudo() {
       const statusEl = document.getElementById('status');
       statusEl.textContent = 'Sincronizando com a planilha...';
 
-      Papa.parse(URL_CSV, {
+      Papa.parse(URL_CSV_LEITE, {
         download: true,
-        complete: function (results) {
-          processarCSV(results.data);
-          statusEl.textContent = 'Dados atualizados em ' + new Date().toLocaleTimeString('pt-BR');
+        complete: function (resLeite) {
+          processarLeite(resLeite.data);
+          if (URL_CSV_REPRO) {
+            Papa.parse(URL_CSV_REPRO, {
+              download: true,
+              complete: function (resRepro) {
+                processarRepro(resRepro.data);
+                renderizarCruzamentos();
+                statusEl.textContent = 'Produção e Reprodução atualizados em ' + new Date().toLocaleTimeString('pt-BR');
+              },
+              error: function () {
+                statusEl.textContent = 'Produção atualizada. Verifique o link CSV da aba Reprodução e DEL.';
+              }
+            });
+          } else {
+            statusEl.textContent = 'Produção atualizada em ' + new Date().toLocaleTimeString('pt-BR') + ' (adicione URL_CSV_REPRO no código para ativar Reprodução e DEL).';
+          }
         },
         error: function () {
-          statusEl.textContent = 'Erro ao carregar o link CSV da planilha.';
+          statusEl.textContent = 'Erro ao carregar o link CSV de produção.';
         }
       });
     }
 
     function setDelta(elId, diff, sufixo = '', dec = 2) {
       const el = document.getElementById(elId);
-      if (diff === null || isNaN(diff)) {
-        el.textContent = '—';
-        el.className = 'kpi-delta neutral';
-        return;
-      }
+      if (diff === null || isNaN(diff)) { el.textContent = '—'; el.className = 'kpi-delta neutral'; return; }
       const seta = diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '= ';
       el.textContent = `${seta}${fmtBR(diff, dec)}${sufixo} vs. anterior`;
       el.className = 'kpi-delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'neutral');
@@ -245,15 +312,14 @@
 
       document.getElementById('kpiRecDia').textContent = 'R$ ' + fmtBR(recDia, 0);
       document.getElementById('kpiRecMes').textContent =
-        `Mês (30d): R$ ${fmtBR(recMes, 0)}` +
-        (diffRecDia !== null ? ` (${diffRecDia >= 0 ? '+' : ''}R$ ${fmtBR(diffRecDia, 0)}/dia)` : '');
+        `Mês (30d): R$ ${fmtBR(recMes, 0)}` + (diffRecDia !== null ? ` (${diffRecDia >= 0 ? '+' : ''}R$ ${fmtBR(diffRecDia, 0)}/dia)` : '');
 
       const pctMeta = Math.min((ultimoTotal / meta) * 100, 100);
       document.getElementById('metaTexto').textContent = `${fmtBR(ultimoTotal, 0)} / ${fmtBR(meta, 0)} L (${fmtBR((ultimoTotal / meta) * 100, 1)}%)`;
       document.getElementById('metaBar').style.width = `${pctMeta}%`;
     }
 
-    function processarCSV(rows) {
+    function processarLeite(rows) {
       if (!rows || rows.length < 2) return;
       const header = rows[0];
       datas = [];
@@ -265,14 +331,9 @@
 
       for (let r = 1; r < rows.length; r++) {
         const brinco = (rows[r][0] || '').trim();
-        if (!brinco || isNaN(brinco.replace('N', ''))) continue;
-        if (brinco.includes('.') || brinco.includes(',')) continue;
-
+        if (!brinco || isNaN(brinco.replace('N', '')) || brinco.includes('.') || brinco.includes(',')) continue;
         const serie = {};
-        datas.forEach(d => {
-          const v = parseNum(rows[r][d.col]);
-          if (v !== null) serie[d.label] = v;
-        });
+        datas.forEach(d => { const v = parseNum(rows[r][d.col]); if (v !== null) serie[d.label] = v; });
         if (Object.keys(serie).length > 0) dadosVacas[brinco] = serie;
       }
 
@@ -287,10 +348,8 @@
       ultimoTotal = prodUltima.reduce((a, b) => a + b.val, 0);
       const mediaUltima = prodUltima.length ? ultimoTotal / prodUltima.length : 0;
 
-      let mediaAnterior = null;
-      let vacasAnterior = null;
+      let mediaAnterior = null, vacasAnterior = null;
       totalAnterior = 0;
-
       if (penultimaData) {
         const prodAnt = Object.values(dadosVacas).map(s => s[penultimaData]).filter(v => v !== undefined);
         totalAnterior = prodAnt.reduce((a, b) => a + b, 0);
@@ -310,7 +369,6 @@
 
       atualizarFinanceiro();
 
-      // Gráfico geral
       const mediasPorData = datasCrono.map(d => {
         const vals = Object.values(dadosVacas).map(s => s[d.label]).filter(v => v !== undefined);
         return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : null;
@@ -321,32 +379,16 @@
         type: 'line',
         data: {
           labels: datasCrono.map(d => d.label),
-          datasets: [{
-            label: 'Média (L/vaca)',
-            data: mediasPorData,
-            borderColor: '#38bdf8',
-            backgroundColor: 'rgba(56, 189, 248, 0.15)',
-            fill: true,
-            tension: 0.3,
-            spanGaps: true
-          }]
+          datasets: [{ label: 'Média (L/vaca)', data: mediasPorData, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', fill: true, tension: 0.3, spanGaps: true }]
         },
-        options: {
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 0 } },
-            y: { ticks: { color: '#94a3b8' } }
-          }
-        }
+        options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
       });
 
-      // Dropdown de vacas
       const select = document.getElementById('selectVaca');
       const brincosOrdenados = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
       select.innerHTML = brincosOrdenados.map(b => `<option value="${b}">Vaca ${b}</option>`).join('');
       if (brincosOrdenados.length > 0) atualizarGraficoVaca();
 
-      // Alertas de queda (>= 15%)
       const alertas = [];
       if (penultimaData) {
         prodUltima.forEach(({ brinco, val }) => {
@@ -359,112 +401,151 @@
       }
       alertas.sort((a, b) => a.varPct - b.varPct);
       document.getElementById('tbAlertas').innerHTML = alertas.length
-        ? alertas.slice(0, 10).map(a => `
-            <tr>
-              <td><strong>${a.brinco}</strong></td>
-              <td>${fmtBR(a.val, 2)}</td>
-              <td>${fmtBR(a.ant, 2)}</td>
-              <td class="down">${fmtBR(a.varPct, 1)}%</td>
-            </tr>`).join('')
+        ? alertas.slice(0, 10).map(a => `<tr><td><strong>${a.brinco}</strong></td><td>${fmtBR(a.val, 2)}</td><td>${fmtBR(a.ant, 2)}</td><td class="down">${fmtBR(a.varPct, 1)}%</td></tr>`).join('')
         : '<tr><td colspan="4" style="color:var(--muted);">Nenhuma queda ≥ 15% na última medição.</td></tr>';
 
-      // Top 10
-      const top = [...prodUltima].sort((a, b) => b.val - a.val).slice(0, 10);
-      document.getElementById('tbTop').innerHTML = top.map((t, i) => `
-        <tr>
-          <td>${i + 1}º</td>
-          <td><strong>${t.brinco}</strong></td>
-          <td class="up"><strong>${fmtBR(t.val, 2)} L</strong></td>
-        </tr>`).join('');
+      renderizarCruzamentos();
+    }
+
+    function processarRepro(rows) {
+      if (!rows || rows.length < 2) return;
+      dadosRepro = {};
+      for (let r = 1; r < rows.length; r++) {
+        const brinco = (rows[r][0] || '').trim();
+        if (!brinco) continue;
+        const status = (rows[r][4] || '').trim();
+        if (!status && !(rows[r][1] || '').trim()) continue;
+        dadosRepro[brinco] = {
+          parto: (rows[r][1] || '').trim(),
+          del: (rows[r][2] || '').trim(),
+          lact: (rows[r][3] || '').trim(),
+          status: status,
+          ias: parseInt(rows[r][5]) || 0,
+          dpp: (rows[r][6] || '').trim(),
+          secagem: (rows[r][7] || '').trim(),
+          preparto: (rows[r][8] || '').trim(),
+          da: (rows[r][9] || '').trim(),
+          grupo: (rows[r][10] || '').trim(),
+          idade: (rows[r][11] || '').trim()
+        };
+      }
+
+      const lista = Object.entries(dadosRepro);
+      const delVals = lista.map(([, d]) => parseNum(d.del)).filter(v => v !== null && v >= 0);
+      const delMedio = delVals.length ? delVals.reduce((a, b) => a + b, 0) / delVals.length : 0;
+
+      const prenhes = lista.filter(([, d]) => d.status === 'Prenhe').length;
+      const insem = lista.filter(([, d]) => d.status === 'Inseminada').length;
+      const secas = lista.filter(([, d]) => d.status === 'Seca').length;
+      const vazias = lista.filter(([, d]) => d.status === 'Vazia').length;
+      const alta = lista.filter(([, d]) => d.grupo.toLowerCase().includes('alta')).length;
+      const baixa = lista.filter(([, d]) => d.grupo.toLowerCase().includes('baixa')).length;
+      const pre = lista.filter(([, d]) => d.grupo.toLowerCase().includes('pré') || d.grupo.toLowerCase().includes('pre')).length;
+      const probIA = lista.filter(([, d]) => (d.status === 'Inseminada' || d.status === 'Vazia') && d.ias >= 3).length;
+
+      document.getElementById('kpiDelMedio').textContent = delVals.length ? fmtBR(delMedio, 0) + ' dias' : '—';
+      document.getElementById('kpiPctPrenhe').textContent = lista.length ? fmtBR((prenhes / lista.length) * 100, 1) + '%' : '—';
+      document.getElementById('kpiQtdPrenhe').textContent = `${prenhes} prenhes de ${lista.length} vacas`;
+      document.getElementById('kpiLotes').textContent = `${alta} / ${baixa}`;
+      document.getElementById('kpiSecasPre').textContent = `Secas: ${secas} | Pré-parto: ${pre}`;
+      document.getElementById('kpiProbIA').textContent = probIA + ' vacas';
+
+      if (chartRepro) chartRepro.destroy();
+      chartRepro = new Chart(document.getElementById('chartRepro'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Prenhe', 'Inseminada', 'Seca', 'Vazia'],
+          datasets: [{ data: [prenhes, insem, secas, vazias], backgroundColor: ['#22c55e', '#38bdf8', '#f59e0b', '#ef4444'], borderWidth: 0 }]
+        },
+        options: { plugins: { legend: { position: 'bottom', labels: { color: '#f8fafc' } } } }
+      });
+
+      // Próximas secagens / pré-partos ordenados por DPP
+      const futuras = lista
+        .filter(([, d]) => d.dpp)
+        .map(([brinco, d]) => ({ brinco, ...d, dppObj: parseDataBR(d.dpp) }))
+        .filter(x => x.dppObj)
+        .sort((a, b) => a.dppObj - b.dppObj)
+        .slice(0, 10);
+
+      document.getElementById('tbDatas').innerHTML = futuras.length
+        ? futuras.map(f => `
+            <tr>
+              <td><strong>${f.brinco}</strong></td>
+              <td><span class="pill ${f.status === 'Prenhe' ? 'pill-prenhe' : 'pill-seca'}">${f.status}</span></td>
+              <td>${f.dpp}</td>
+              <td>${f.secagem}</td>
+              <td>${f.preparto}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" style="color:var(--muted);">Sem datas previstas cadastradas.</td></tr>';
+    }
+
+    function renderizarCruzamentos() {
+      if (!datas.length) return;
+      const ultimaData = datas[0].label;
+      const top = Object.entries(dadosVacas)
+        .filter(([, s]) => s[ultimaData] !== undefined)
+        .map(([brinco, s]) => ({ brinco, val: s[ultimaData] }))
+        .sort((a, b) => b.val - a.val)
+        .slice(0, 10);
+
+      document.getElementById('tbTop').innerHTML = top.map((t, i) => {
+        const rep = dadosRepro[t.brinco];
+        const info = rep ? `DEL ${rep.del} • ${rep.status}` : '—';
+        return `<tr><td>${i + 1}º</td><td><strong>${t.brinco}</strong></td><td class="up"><strong>${fmtBR(t.val, 2)} L</strong></td><td style="color:var(--muted);">${info}</td></tr>`;
+      }).join('');
+
+      atualizarGraficoVaca();
     }
 
     function atualizarGraficoVaca() {
       const brinco = document.getElementById('selectVaca').value;
       if (!brinco || !dadosVacas[brinco]) return;
+
+      const rep = dadosRepro[brinco];
+      document.getElementById('infoVaca').textContent = rep
+        ? `Grupo: ${rep.grupo || '—'} | Lactação: ${rep.lact || '—'}ª | DEL: ${rep.del || '—'}d | Status: ${rep.status || '—'} | IAs: ${rep.ias}` + (rep.dpp ? ` | DPP: ${rep.dpp}` : '')
+        : '';
+
       const datasCrono = [...datas].reverse();
       const labels = [], vals = [];
-      datasCrono.forEach(d => {
-        if (dadosVacas[brinco][d.label] !== undefined) {
-          labels.push(d.label);
-          vals.push(dadosVacas[brinco][d.label]);
-        }
-      });
+      datasCrono.forEach(d => { if (dadosVacas[brinco][d.label] !== undefined) { labels.push(d.label); vals.push(dadosVacas[brinco][d.label]); } });
 
       if (chartVaca) chartVaca.destroy();
       chartVaca = new Chart(document.getElementById('chartVaca'), {
         type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: `Vaca ${brinco} (L)`,
-            data: vals,
-            borderColor: '#22c55e',
-            backgroundColor: 'rgba(34, 197, 94, 0.15)',
-            fill: true,
-            tension: 0.25
-          }]
-        },
-        options: {
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: '#94a3b8' } },
-            y: { ticks: { color: '#94a3b8' } }
-          }
-        }
+        data: { labels, datasets: [{ label: `Vaca ${brinco} (L)`, data: vals, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.15)', fill: true, tension: 0.25 }] },
+        options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
       });
     }
 
     function enviarWhatsApp() {
       if (!datas.length) return;
       const ultima = datas[0].label;
-      const penultima = datas[1] ? datas[1].label : null;
-      const prod = Object.entries(dadosVacas)
-        .filter(([, s]) => s[ultima] !== undefined)
-        .map(([brinco, s]) => ({ brinco, val: s[ultima] }));
-
+      const prod = Object.entries(dadosVacas).filter(([, s]) => s[ultima] !== undefined).map(([brinco, s]) => ({ brinco, val: s[ultima] }));
       const total = prod.reduce((a, b) => a + b.val, 0);
       const media = prod.length ? total / prod.length : 0;
-      const top5 = [...prod].sort((a, b) => b.val - a.val).slice(0, 5)
-        .map((x, i) => `${i + 1}º #${x.brinco}: ${fmtBR(x.val, 2)} L`).join('\n');
+      const delTxt = document.getElementById('kpiDelMedio').textContent;
+      const prenheTxt = document.getElementById('kpiPctPrenhe').textContent;
 
-      let alertasTxt = '';
-      if (penultima) {
-        const quedas = prod
-          .map(({ brinco, val }) => {
-            const ant = dadosVacas[brinco][penultima];
-            if (!ant || ant <= 0) return null;
-            const pct = ((val - ant) / ant) * 100;
-            return pct <= -15 ? { brinco, val, ant, pct } : null;
-          })
-          .filter(Boolean).sort((a, b) => a.pct - b.pct).slice(0, 8);
-        if (quedas.length) {
-          alertasTxt = '\n\n*Alertas de queda (≥ 15%):*\n' +
-            quedas.map(q => `• #${q.brinco}: ${fmtBR(q.val, 1)} L (era ${fmtBR(q.ant, 1)} L | ${fmtBR(q.pct, 0)}%)`).join('\n');
-        }
-      }
-
-      const msg = `*Resumo Medição de Leite — ${ultima}*\n• Vacas medidas: ${prod.length}\n• Total: ${fmtBR(total, 0)} L\n• Média: ${fmtBR(media, 2)} L/vaca\n\n*Top 5:*\n${top5}${alertasTxt}`;
+      const msg = `*Resumo Pouso das Águias — ${ultima}*\n• Vacas medidas: ${prod.length}\n• Total: ${fmtBR(total, 0)} L | Média: ${fmtBR(media, 2)} L/vaca\n• DEL Médio: ${delTxt} | % Prenhes: ${prenheTxt}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     function baixarExcel() {
       if (!datas.length) return;
       const brincos = Object.keys(dadosVacas).sort((a, b) => parseInt(a) - parseInt(b));
-      const matriz = [['Vaca', ...datas.map(d => d.label)]];
-      brincos.forEach(b => matriz.push([b, ...datas.map(d => dadosVacas[b][d.label] ?? '')]));
-      const longo = [['Data', 'Vaca', 'Producao_L']];
-      datas.forEach(d => brincos.forEach(b => {
-        const v = dadosVacas[b][d.label];
-        if (v !== undefined) longo.push([d.label, b, v]);
-      }));
+      const matriz = [['Vaca', 'Grupo', 'Status', 'DEL', ...datas.map(d => d.label)]];
+      brincos.forEach(b => {
+        const rep = dadosRepro[b] || {};
+        matriz.push([b, rep.grupo || '', rep.status || '', rep.del || '', ...datas.map(d => dadosVacas[b][d.label] ?? '')]);
+      });
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matriz), 'Por Vaca');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(longo), 'Base Longa');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matriz), 'Consolidado');
       XLSX.writeFile(wb, `medicao_leite_${datas[0].label.replace(/\//g, '-')}.xlsx`);
     }
 
-    // Carrega automaticamente ao abrir
-    carregarDados();
+    carregarTudo();
   </script>
 </body>
 </html>
