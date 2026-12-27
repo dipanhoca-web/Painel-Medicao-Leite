@@ -443,3 +443,85 @@ tbody tr:hover {
   .actions button { flex: 1; justify-content: center; }
   .kpi-value { font-size: 1.35rem; }
 }
+
+
+/* --- Simulador de Perdas Financeiras (R$/ano) --- */
+.calc-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.perdas-hero {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: #ffffff;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.perdas-hero-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+
+.perdas-hero-val {
+  font-size: 1.85rem;
+  font-weight: 800;
+  margin-top: 4px;
+  letter-spacing: -0.02em;
+}
+
+.perdas-hero-sub {
+  font-size: 0.82rem;
+  margin-top: 2px;
+  opacity: 0.9;
+}
+
+.perdas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.perda-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.perda-nome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.perda-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.perda-rs {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.perda-sub {
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-top: 3px;
+}

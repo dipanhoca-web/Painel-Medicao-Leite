@@ -118,6 +118,52 @@
       </div>
     </div>
 
+    <!-- Simulador de Perdas Financeiras (R$/ano) -->
+    <div class="section-title" id="secao-perdas">Perdas Financeiras Estimadas (R$/ano)</div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="chart-header">
+          <h2>Entradas (Reprodução &amp; Sanidade)</h2>
+          <span style="font-size:0.75rem; color:var(--muted);">Usa vacas, média e preço da planilha</span>
+        </div>
+        <div class="calc-inputs">
+          <div class="sim-field">
+            <label for="calcIEP">Intervalo entre Partos (dias)</label>
+            <input type="number" id="calcIEP" step="1" value="400" oninput="atualizarPerdas()" />
+          </div>
+          <div class="sim-field">
+            <label for="calcIPP">Idade ao 1º Parto (meses)</label>
+            <input type="number" id="calcIPP" step="1" value="26" oninput="atualizarPerdas()" />
+          </div>
+          <div class="sim-field">
+            <label for="calcCCS">CCS do Tanque (células/mL)</label>
+            <input type="number" id="calcCCS" step="10000" value="250000" oninput="atualizarPerdas()" />
+          </div>
+          <div class="sim-field">
+            <label for="calcMastite">Mastite Clínica (casos/mês)</label>
+            <input type="number" id="calcMastite" step="1" value="0" oninput="atualizarPerdas()" />
+          </div>
+          <div class="sim-field">
+            <label for="calcEndo">Endometrite (casos/ano)</label>
+            <input type="number" id="calcEndo" step="1" value="0" oninput="atualizarPerdas()" />
+          </div>
+          <div class="sim-field">
+            <label for="calcRetencao">Retenção de Placenta (casos/ano)</label>
+            <input type="number" id="calcRetencao" step="1" value="0" oninput="atualizarPerdas()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="perdas-hero">
+          <div class="perdas-hero-label">Perdas Financeiras Totais (R$/ano)</div>
+          <div class="perdas-hero-val" id="perdasTotalRS">R$ 0,00</div>
+          <div class="perdas-hero-sub" id="perdasTotalL">0 litros perdidos por ano</div>
+        </div>
+        <div id="listaPerdas" class="perdas-list"></div>
+      </div>
+    </div>
+
     <!-- Gráficos -->
     <div class="grid-2" id="secao-graficos">
       <div class="card">
@@ -178,6 +224,7 @@
     <a class="nav-item active" href="#topo"><span class="nav-icon">🥛</span>Leite</a>
     <a class="nav-item" href="#secao-repro"><span class="nav-icon">🐄</span>Reprodução</a>
     <a class="nav-item" href="#secao-graficos"><span class="nav-icon">📊</span>Gráficos</a>
+    <a class="nav-item" href="#secao-perdas"><span class="nav-icon">💰</span>Perdas</a>
     <a class="nav-item" href="#secao-alertas"><span class="nav-icon">⚠️</span>Alertas</a>
   </nav>
 
@@ -251,6 +298,79 @@
       el.className = 'kpi-delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'neutral');
     }
 
+
+    // --- Simulador de Perdas Financeiras (R$/ano) ---
+    let ultimasVacasMedidas = 0;
+    let ultimaMediaL = 0;
+
+    ['calcIEP', 'calcIPP', 'calcCCS', 'calcMastite', 'calcEndo', 'calcRetencao'].forEach(id => {
+      const saved = localStorage.getItem('leite_' + id);
+      if (saved !== null) document.getElementById(id).value = saved;
+    });
+
+    function pctPerdaCCS(ccs) {
+      if (ccs <= 200000) return 0;
+      if (ccs <= 250000) return 0.0075;
+      if (ccs <= 400000) return 0.02;
+      if (ccs <= 600000) return 0.04;
+      if (ccs <= 800000) return 0.06;
+      return 0.08;
+    }
+
+    function atualizarPerdas() {
+      const preco = parseFloat(document.getElementById('precoLeite').value) || 0;
+      const vacas = ultimasVacasMedidas || 0;
+      const media = ultimaMediaL || 0;
+
+      const iep = parseFloat(document.getElementById('calcIEP').value) || 0;
+      const ipp = parseFloat(document.getElementById('calcIPP').value) || 0;
+      const ccs = parseFloat(document.getElementById('calcCCS').value) || 0;
+      const mastite = parseFloat(document.getElementById('calcMastite').value) || 0;
+      const endo = parseFloat(document.getElementById('calcEndo').value) || 0;
+      const retencao = parseFloat(document.getElementById('calcRetencao').value) || 0;
+
+      localStorage.setItem('leite_calcIEP', iep);
+      localStorage.setItem('leite_calcIPP', ipp);
+      localStorage.setItem('leite_calcCCS', ccs);
+      localStorage.setItem('leite_calcMastite', mastite);
+      localStorage.setItem('leite_calcEndo', endo);
+      localStorage.setItem('leite_calcRetencao', retencao);
+
+      const prodAnual = vacas * media * 365;
+      const itens = [
+        { nome: 'Intervalo entre partos', litros: Math.max(0, iep - 380) * 33 * vacas },
+        { nome: 'CCS do tanque', litros: prodAnual * pctPerdaCCS(ccs) },
+        { nome: 'Mastite clínica', litros: mastite * 12 * 150 },
+        { nome: 'Endometrite', litros: endo * 275 },
+        { nome: 'Retenção de placenta', litros: retencao * 350 },
+        { nome: 'Idade ao primeiro parto', litros: Math.max(0, ipp - 24) * 600 }
+      ];
+
+      const totalL = itens.reduce((s, i) => s + i.litros, 0);
+      const totalRS = totalL * preco;
+
+      document.getElementById('perdasTotalRS').textContent = 'R$ ' + fmtBR(totalRS, 2);
+      document.getElementById('perdasTotalL').textContent = `${fmtBR(totalL, 0)} litros perdidos por ano`;
+
+      itens.sort((a, b) => b.litros - a.litros);
+      const listEl = document.getElementById('listaPerdas');
+      listEl.innerHTML = itens.map((it, idx) => {
+        const rs = it.litros * preco;
+        const pct = totalL > 0 ? (it.litros / totalL) * 100 : 0;
+        return `
+          <div class="perda-item">
+            <div class="perda-row">
+              <span class="perda-nome"><span class="perda-rank">${idx + 1}º</span>${it.nome}</span>
+              <strong class="perda-rs">R$ ${fmtBR(rs, 2)}</strong>
+            </div>
+            <div class="progress-bg" style="height:8px; margin-top:4px;">
+              <div class="progress-fill" style="width:${pct.toFixed(1)}%;"></div>
+            </div>
+            <div class="perda-sub">${fmtBR(it.litros, 0)} L/ano • ${fmtBR(pct, 1)}% do total</div>
+          </div>`;
+      }).join('');
+    }
+
     function atualizarFinanceiro() {
       const preco = parseFloat(document.getElementById('precoLeite').value) || 0;
       const meta = parseFloat(document.getElementById('metaDia').value) || 1;
@@ -268,6 +388,7 @@
       const pctMeta = Math.min((ultimoTotal / meta) * 100, 100);
       document.getElementById('metaTexto').textContent = `${fmtBR(ultimoTotal, 0)} / ${fmtBR(meta, 0)} L (${fmtBR((ultimoTotal / meta) * 100, 1)}%)`;
       document.getElementById('metaBar').style.width = `${pctMeta}%`;
+      atualizarPerdas();
     }
 
     function processarLeite(rows) {
@@ -298,6 +419,8 @@
 
       ultimoTotal = prodUltima.reduce((a, b) => a + b.val, 0);
       const mediaUltima = prodUltima.length ? ultimoTotal / prodUltima.length : 0;
+      ultimasVacasMedidas = prodUltima.length;
+      ultimaMediaL = mediaUltima;
 
       let mediaAnterior = null, vacasAnterior = null;
       totalAnterior = 0;
